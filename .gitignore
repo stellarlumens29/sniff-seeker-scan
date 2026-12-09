@@ -33,6 +33,12 @@ yarn-error.*
 .env*.local
 .env
 
+# SNIFF worker deploy bundle (contains the injected CoinGecko key, server-side only)
+worker/.deploy/
+
+# temp package downloads
+.pkg-tmp/
+
 # typescript
 *.tsbuildinfo
 

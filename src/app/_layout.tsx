@@ -14,24 +14,60 @@ export default function Layout() {
 }
 
 function AppTabs() {
-  const { backgroundColor, isDark, mutedColor, tintColor } = useTheme()
+  const { backgroundColor, mutedColor, tintColor } = useTheme()
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor },
-        tabBarActiveTintColor: tintColor,
+        sceneStyle: { backgroundColor: '#01040A' },
+        tabBarActiveTintColor: '#00E887',
         tabBarHideOnKeyboard: true,
         tabBarInactiveTintColor: mutedColor,
         tabBarStyle: {
           backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
+          borderTopColor: '#0D4A6E',
         },
       }}
     >
       <Tabs.Screen
-        name="(wallet)"
+        name="index"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons color={color as string} name={focused ? 'scan' : 'scan-outline'} size={size} />
+          ),
+          title: 'Scan',
+        }}
+      />
+      <Tabs.Screen
+        name="deathwatch"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons color={color as string} name={focused ? 'skull' : 'skull-outline'} size={size} />
+          ),
+          title: 'Death Watch',
+        }}
+      />
+      <Tabs.Screen
+        name="watchlist"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons color={color as string} name={focused ? 'eye' : 'eye-outline'} size={size} />
+          ),
+          title: 'Watchlist',
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons color={color as string} name={focused ? 'time' : 'time-outline'} size={size} />
+          ),
+          title: 'History',
+        }}
+      />
+      <Tabs.Screen
+        name="wallet"
         options={{
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
@@ -39,24 +75,9 @@ function AppTabs() {
           title: 'Wallet',
         }}
       />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
-          ),
-          title: 'Tools',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
-          title: 'Settings',
-        }}
-      />
+      <Tabs.Screen name="verdict" options={{ href: null }} />
+      <Tabs.Screen name="alerts" options={{ href: null }} />
+      <Tabs.Screen name="trending" options={{ href: null }} />
     </Tabs>
   )
 }

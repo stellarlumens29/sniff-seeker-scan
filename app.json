@@ -2,13 +2,13 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#01040A",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
-      "package": "com.anonymous.sniff",
+      "package": "com.stellar.sniff",
       "predictiveBackGestureEnabled": false
     },
     "experiments": {
@@ -31,13 +31,26 @@
       ],
       "expo-router",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Sniff needs the camera to scan token QR codes."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Sniff needs photo access to scan a QR code from your gallery or a screenshot."
+        }
+      ],
+      "expo-notifications",
+      [
         "expo-splash-screen",
         {
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
           },
-          "backgroundColor": "#208AEF"
+          "backgroundColor": "#01040A"
         }
       ],
       "expo-status-bar",
@@ -45,7 +58,7 @@
     ],
     "scheme": "sniff",
     "slug": "sniff",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"
