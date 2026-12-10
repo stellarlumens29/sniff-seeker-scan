@@ -50,6 +50,38 @@ export interface SniffApiResponse {
 
 export async function sniffToken(address: string): Promise<SniffResult> {
   const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?address=${encodeURIComponent(address)}`)
+  return toSniffResult(d)
+}
+
+// Public CoinGecko (no key) — used only as a fallback while the live
+// worker is still v1, which has no ?id= support.
+const CG_PUBLIC = 'https://api.coingecko.com/api/v3'
+
+// Resolve a CoinGecko coin id (e.g. starknet) to its Solana mint via the
+// public coin detail endpoint (platforms.solana).
+export async function resolveCoinIdToMint(id: string): Promise<string> {
+  const d = await getJson<{ platforms?: { solana?: string } }>(`${CG_PUBLIC}/coins/${encodeURIComponent(id)}`)
+  const mint = d.platforms?.solana || ''
+  if (!isSolanaAddress(mint)) throw new Error(`Coin ${id} has no Solana token`)
+  return mint
+}
+
+// Sniff by CoinGecko coin id (Death Watch rows carry ids, not mints).
+// Tries the worker's ?id= path first (live once the new worker deploys);
+// if the live worker is still v1 it answers 400/404, so fall back to
+// resolving the mint via public CoinGecko and sniffing by address.
+export async function sniffTokenByCoinId(id: string): Promise<SniffResult> {
+  try {
+    const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?id=${encodeURIComponent(id)}`)
+    return toSniffResult(d)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : ''
+    if (!/\(400\)|\(404\)/.test(msg)) throw e
+    return sniffToken(await resolveCoinIdToMint(id))
+  }
+}
+
+function toSniffResult(d: SniffApiResponse): SniffResult {
   const facts: TokenFacts = {
     address: d.address,
     name: d.name,

@@ -77,7 +77,12 @@ export default function DeathWatchScreen() {
               <Pressable
                 key={r.id}
                 style={[styles.row, { opacity: 1 - sink * 0.45, transform: [{ translateY: sink * 10 }] }]}
-                onPress={() => router.push({ pathname: '/verdict', params: { address: r.id } })}
+                // Rows carry CoinGecko coin ids (e.g. starknet), NOT Solana
+                // mints — push id, verdict resolves it to a mint. The t
+                // param forces a fresh fetch if the same row is tapped
+                // again after coming back (expo-router may treat an
+                // identical push as a no-op).
+                onPress={() => router.push({ pathname: '/verdict', params: { id: r.id, t: String(Date.now()) } })}
               >
                 <View style={styles.rankWrap}>
                   <Text style={styles.rank}>#{i + 1}</Text>

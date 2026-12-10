@@ -78,6 +78,10 @@ function AppTabs() {
       <Tabs.Screen name="verdict" options={{ href: null }} />
       <Tabs.Screen name="alerts" options={{ href: null }} />
       <Tabs.Screen name="trending" options={{ href: null }} />
+      {/* Fix 3: cluster settings route (reachable from Wallet screen). */}
+      <Tabs.Screen name="settings/cluster" options={{ href: null }} />
+      {/* Fix 6: local wallet creation screen (reachable from Wallet screen). */}
+      <Tabs.Screen name="wallet-create" options={{ href: null }} />
     </Tabs>
   )
 }

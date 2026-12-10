@@ -7,6 +7,8 @@
 //
 // Endpoints:
 //   GET /api/sniff?address=<solana mint>  — token + pool + holders + trades
+//   GET /api/sniff?id=<coingecko coin id> — same, resolved via
+//          /coins/{id} platforms.solana first (Death Watch rows carry ids)
 //   GET /api/search?q=<text>             — pool search (name / symbol / address)
 //   GET /api/trending                     — trending Solana pools
 //   GET /api/wallet?address=<solana wallet> — token holdings + PnL (Analyst+)
@@ -516,6 +518,27 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname === "/api/sniff") {
+        const coinId = url.searchParams.get("id") || "";
+        if (coinId) {
+          // Death Watch rows carry CoinGecko coin ids, not mints: resolve
+          // the id to its Solana mint via the Pro coin detail endpoint,
+          // then sniff that mint exactly like the ?address= path.
+          let detail;
+          try {
+            detail = await cg(`/coins/${encodeURIComponent(coinId)}`);
+          } catch (e) {
+            const m = /CoinGecko (\d+)/.exec(String(e.message || e));
+            if (m && m[1] === "404") {
+              return Response.json({ error: `Unknown CoinGecko coin id: ${coinId}` }, { status: 404 });
+            }
+            throw e;
+          }
+          const mint = detail?.platforms?.solana || "";
+          if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) {
+            return Response.json({ error: `Coin ${coinId} has no Solana token` }, { status: 400 });
+          }
+          return Response.json(await sniff(mint));
+        }
         const address = url.searchParams.get("address") || "";
         if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
           return Response.json({ error: "Not a Solana address" }, { status: 400 });

@@ -16,7 +16,7 @@ import { SniffIcon } from '../components/SniffIcon'
 import { SonarRings } from '../components/SonarRing'
 import { ScoreRing } from '../components/ScoreRing'
 import { VerdictCard } from '../components/VerdictCard'
-import { jupiterSellQuoteExact, sniffToken } from '../lib/api'
+import { jupiterSellQuoteExact, sniffToken, sniffTokenByCoinId } from '../lib/api'
 import { estimateSellFromPool, verdictColor, type SniffResult } from '../lib/sniff'
 import { fmtAge, fmtPct, fmtUSD, shortAddress } from '../lib/format'
 import { addHistory, addVerdictSnapshot, getVerdictHistory, isWatched, toggleWatch, type WatchItem } from '../lib/store'
@@ -25,7 +25,10 @@ import Attribution from '../components/Attribution'
 const SELL_USD = 1000
 
 export default function VerdictScreen() {
-  const { address } = useLocalSearchParams<{ address: string }>()
+  // Two ways in: address = Solana mint (scan / search / history), id =
+  // CoinGecko coin id (Death Watch rows). t is a fresh timestamp so
+  // tapping the same row again re-runs the fetch.
+  const { address, id, t } = useLocalSearchParams<{ address?: string; id?: string; t?: string }>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<SniffResult | null>(null)
@@ -40,13 +43,16 @@ export default function VerdictScreen() {
     ;(async () => {
       setLoading(true)
       setError(null)
+      setResult(null)
       try {
-        const r = await sniffToken(address)
+        if (!address && !id) throw new Error('No token given')
+        const r = id ? await sniffTokenByCoinId(id) : await sniffToken(address as string)
         if (!alive) return
+        const mint = r.facts.address
         setResult(r)
-        setWatched(isWatched(address))
+        setWatched(isWatched(mint))
         addHistory({
-          address,
+          address: mint,
           symbol: r.facts.symbol,
           name: r.facts.name,
           image: r.facts.image,
@@ -54,7 +60,7 @@ export default function VerdictScreen() {
           verdict: r.verdict,
           scannedAt: new Date().toISOString(),
         })
-        addVerdictSnapshot(address, {
+        addVerdictSnapshot(mint, {
           score: r.score,
           verdict: r.verdict,
           at: new Date().toISOString(),
@@ -80,7 +86,7 @@ export default function VerdictScreen() {
     return () => {
       alive = false
     }
-  }, [address, flood])
+  }, [address, id, t, flood])
 
   const sellSim = useMemo(() => (result ? estimateSellFromPool(result.facts, SELL_USD) : null), [result])
 
@@ -98,7 +104,10 @@ export default function VerdictScreen() {
     opacity: flood.value * 0.16,
   }))
 
-  const prev = useMemo(() => getVerdictHistory(address).slice(1, 2)[0], [address, result])
+  const prev = useMemo(
+    () => (result ? getVerdictHistory(result.facts.address).slice(1, 2)[0] : undefined),
+    [result],
+  )
 
   if (loading) {
     return (
@@ -122,8 +131,10 @@ export default function VerdictScreen() {
         <View style={styles.loading}>
           <Rex mood="danger" size={110} />
           <Text style={styles.error}>{error ?? 'Token not found'}</Text>
-          <Text style={styles.errorSub}>Rex could not find {shortAddress(address)} on CoinGecko.</Text>
-          <Pressable style={styles.primaryBtn} onPress={() => router.back()}>
+          <Text style={styles.errorSub}>
+            Rex could not find {id ?? (address ? shortAddress(address) : '')} on CoinGecko.
+          </Text>
+          <Pressable style={styles.primaryBtn} onPress={() => router.push('/')}>
             <Text style={styles.primaryText}>Back to scan</Text>
           </Pressable>
         </View>
@@ -153,7 +164,7 @@ export default function VerdictScreen() {
 
   function onWatch() {
     const item: WatchItem = {
-      address,
+      address: facts.address,
       symbol: facts.symbol,
       name: facts.name,
       image: facts.image,
@@ -176,7 +187,7 @@ export default function VerdictScreen() {
         <View style={styles.reportHead}>
           <Text style={styles.reportTitle}>SNIFF REPORT</Text>
           <Text style={styles.reportSub}>
-            {facts.name} · {shortAddress(address)}
+            {facts.name} · {shortAddress(facts.address)}
           </Text>
         </View>
 
@@ -257,12 +268,12 @@ export default function VerdictScreen() {
           </Pressable>
           <Pressable
             style={styles.actionBtn}
-            onPress={() => router.push({ pathname: '/alerts', params: { address, symbol: facts.symbol } })}
+            onPress={() => router.push({ pathname: '/alerts', params: { address: facts.address, symbol: facts.symbol } })}
           >
             <SniffIcon name="alert" size={18} color="#E9F2EC" />
             <Text style={styles.actionText}>Set an alert</Text>
           </Pressable>
-          <Pressable style={styles.actionBtn} onPress={() => router.push({ pathname: '/wallet', params: { address, symbol: facts.symbol } })}>
+          <Pressable style={styles.actionBtn} onPress={() => router.push({ pathname: '/wallet', params: { address: facts.address, symbol: facts.symbol } })}>
             <Text style={styles.actionText}>Swap with Jupiter</Text>
           </Pressable>
         </View>

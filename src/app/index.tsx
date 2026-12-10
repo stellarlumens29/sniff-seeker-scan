@@ -4,7 +4,7 @@
 // search by name or symbol. No dog anywhere: Rex the gecko does the sniffing.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as ImagePicker from 'expo-image-picker'
 import * as ImageManipulator from 'expo-image-manipulator'
@@ -18,7 +18,7 @@ import { Rex, rexLine } from '../components/Rex'
 import { SniffIcon } from '../components/SniffIcon'
 import { SonarRings } from '../components/SonarRing'
 import { isSolanaAddress, searchTokens, type SearchHit } from '../lib/api'
-import { getHistory } from '../lib/store'
+import { clearScanDraft, getHistory, getScanDraft, saveScanDraft } from '../lib/store'
 import { fmtUSD } from '../lib/format'
 import Attribution from '../components/Attribution'
 
@@ -31,17 +31,30 @@ export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions()
   const [scanning, setScanning] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [pasted, setPasted] = useState('')
-  const [query, setQuery] = useState('')
+  // Scan drafts live in MMKV, not just useState: this tab remounts when
+  // the user navigates away and back, which would wipe typed text.
+  const [pasted, setPasted] = useState(() => getScanDraft().pasted)
+  const [query, setQuery] = useState(() => getScanDraft().query)
   const [hits, setHits] = useState<SearchHit[]>([])
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [recent, setRecent] = useState(getHistory().slice(0, 3))
   const scannedRef = useRef(false)
+  const askedPermissionRef = useRef(false)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Persist drafts on every keystroke; restored by the useState
+  // initializers above on (re)mount.
   useEffect(() => {
-    if (!permission?.granted) requestPermission()
+    saveScanDraft({ pasted, query })
+  }, [pasted, query])
+
+  // Ask once on mount. Without the guard, a denial re-triggers the effect
+  // (permission object changes) and re-prompts in a loop.
+  useEffect(() => {
+    if (permission?.granted || askedPermissionRef.current) return
+    askedPermissionRef.current = true
+    requestPermission()
   }, [permission, requestPermission])
 
   const go = useCallback((address: string) => {
@@ -49,6 +62,8 @@ export default function ScanScreen() {
     scannedRef.current = true
     setScanning(false)
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
+    // Successful sniff navigation: the draft has served its purpose.
+    clearScanDraft()
     router.push({ pathname: '/verdict', params: { address } })
     setTimeout(() => {
       scannedRef.current = false
@@ -151,6 +166,21 @@ export default function ScanScreen() {
         ) : (
           <View style={styles.noCam}>
             <Text style={styles.noCamText}>Camera permission needed to scan.{'\n'}Paste an address below instead.</Text>
+            {permission?.canAskAgain === false ? (
+              <>
+                <Text style={styles.noCamText}>
+                  Camera access is turned off for SNIFF and can no longer be asked in-app. Enable it in Android
+                  Settings → Apps → SNIFF → Permissions → Camera.
+                </Text>
+                <Pressable style={styles.camBtn} onPress={() => Linking.openSettings()}>
+                  <Text style={styles.camBtnText}>Open app settings</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable style={styles.camBtn} onPress={() => requestPermission()}>
+                <Text style={styles.camBtnText}>Allow camera</Text>
+              </Pressable>
+            )}
           </View>
         )}
         <View style={styles.scanOverlay} pointerEvents="none">
@@ -247,8 +277,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1E2E28',
   },
-  noCam: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  noCam: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
   noCamText: { color: '#B9CFC2', textAlign: 'center', lineHeight: 22 },
+  camBtn: { backgroundColor: '#4BCC00', borderRadius: 14, paddingVertical: 12, paddingHorizontal: 22, marginTop: 4 },
+  camBtnText: { color: '#0D1217', fontWeight: '800', fontSize: 14 },
   scanOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   frame: {
     position: 'absolute',

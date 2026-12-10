@@ -54,6 +54,26 @@ const WATCH_KEY = 'watchlist'
 const HISTORY_KEY = 'history'
 const ALERTS_KEY = 'alerts'
 const VERDICT_HISTORY_KEY = 'verdict-history'
+const SCAN_DRAFT_KEY = 'scan-draft'
+
+// Scan-screen drafts: the Scan tab remounts when the user navigates away
+// (e.g. tap a Death Watch row, hit the verdict error screen, come back),
+// which wipes local useState. Persisting pasted + query in MMKV keeps the
+// founder's typing alive across the round-trip. Cleared only after a
+// successful sniff navigation (see go() in src/app/index.tsx).
+export interface ScanDraft {
+  pasted: string
+  query: string
+}
+export function getScanDraft(): ScanDraft {
+  return readJson<ScanDraft>(SCAN_DRAFT_KEY, { pasted: '', query: '' })
+}
+export function saveScanDraft(d: ScanDraft) {
+  writeJson(SCAN_DRAFT_KEY, d)
+}
+export function clearScanDraft() {
+  storage.remove(SCAN_DRAFT_KEY)
+}
 
 export function getWatchlist(): WatchItem[] {
   return readJson<WatchItem[]>(WATCH_KEY, [])
