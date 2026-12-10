@@ -7,9 +7,15 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "package": "com.stellar.sniff",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "experiments": {
       "reactCompiler": true,
@@ -57,11 +63,22 @@
       "expo-font"
     ],
     "scheme": "sniff",
-    "slug": "sniff",
+    "slug": "sniff-seeker-scan",
     "userInterfaceStyle": "dark",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "dbd802c1-dc74-4241-ba21-112f50f88b5c"
+      }
+    },
+    "owner": "stellarlumens"
   }
 }
