@@ -1,9 +1,9 @@
 import '../global.css'
 
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import { useTheme } from '@/features/shell/data-access/use-theme'
+import { SniffIcon } from '../components/SniffIcon'
 
 export default function Layout() {
   return (
@@ -20,21 +20,21 @@ function AppTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: '#01040A' },
-        tabBarActiveTintColor: '#00E887',
+        sceneStyle: { backgroundColor: '#0D1217' },
+        tabBarActiveTintColor: '#4BCC00',
         tabBarHideOnKeyboard: true,
         tabBarInactiveTintColor: mutedColor,
         tabBarStyle: {
           backgroundColor,
-          borderTopColor: '#0D4A6E',
+          borderTopColor: '#1E2E28',
         },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'scan' : 'scan-outline'} size={size} />
+          tabBarIcon: ({ color, size }) => (
+            <SniffIcon name="scan" size={size} color={color as string} />
           ),
           title: 'Scan',
         }}
@@ -42,8 +42,8 @@ function AppTabs() {
       <Tabs.Screen
         name="deathwatch"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'skull' : 'skull-outline'} size={size} />
+          tabBarIcon: ({ color, size }) => (
+            <SniffIcon name="deathwatch" size={size} color={color as string} />
           ),
           title: 'Death Watch',
         }}
@@ -51,8 +51,8 @@ function AppTabs() {
       <Tabs.Screen
         name="watchlist"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'eye' : 'eye-outline'} size={size} />
+          tabBarIcon: ({ color, size }) => (
+            <SniffIcon name="watchlist" size={size} color={color as string} />
           ),
           title: 'Watchlist',
         }}
@@ -60,8 +60,8 @@ function AppTabs() {
       <Tabs.Screen
         name="history"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'time' : 'time-outline'} size={size} />
+          tabBarIcon: ({ color, size }) => (
+            <SniffIcon name="history" size={size} color={color as string} />
           ),
           title: 'History',
         }}
@@ -69,8 +69,8 @@ function AppTabs() {
       <Tabs.Screen
         name="wallet"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
+          tabBarIcon: ({ color, size }) => (
+            <SniffIcon name="wallet" size={size} color={color as string} />
           ),
           title: 'Wallet',
         }}

@@ -13,6 +13,9 @@ import { addAlert, getAlerts, markAlertTriggered, removeAlert, type AlertItem } 
 import { sniffToken } from '../lib/api'
 import { fmtUSD } from '../lib/format'
 import { Rex } from '../components/Rex'
+import { SniffIcon } from '../components/SniffIcon'
+import { PUSH_LABEL, syncPushAlerts } from '../lib/push'
+import Attribution from '../components/Attribution'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
@@ -61,6 +64,7 @@ export default function AlertsScreen() {
     addAlert(a)
     setAlerts(getAlerts())
     setThreshold('')
+    void syncPushAlerts()
   }
 
   async function checkNow() {
@@ -141,23 +145,21 @@ export default function AlertsScreen() {
             <TextInput
               style={styles.input}
               placeholder={kind === 'price' ? 'Price in USD, e.g. 0.05' : kind === 'liquidity' ? 'Liquidity in USD, e.g. 50000' : 'Sell volume in USD, e.g. 100000'}
-              placeholderTextColor="#5F8577"
+              placeholderTextColor="#7E938A"
               value={threshold}
               onChangeText={setThreshold}
               keyboardType="decimal-pad"
             />
             <Pressable style={styles.createBtn} onPress={createAlert}>
+              <SniffIcon name="alert" size={18} color="#0D1217" />
               <Text style={styles.createBtnText}>Set alert</Text>
             </Pressable>
-            <Text style={styles.hint}>
-              Alerts check live while the app is open. A push alert for a closed app needs a device build with a push
-              token — on the emulator they fire as local notifications while Sniff is running.
-            </Text>
+            <Text style={styles.hint}>{PUSH_LABEL}</Text>
           </View>
         )}
 
         <Pressable style={styles.checkBtn} onPress={checkNow} disabled={checking}>
-          {checking ? <ActivityIndicator color="#01040A" /> : <Text style={styles.checkText}>Check all alerts now</Text>}
+          {checking ? <ActivityIndicator color="#0D1217" /> : <Text style={styles.checkText}>Check all alerts now</Text>}
         </Pressable>
         {checkMsg && <Text style={styles.checkMsg}>{checkMsg}</Text>}
 
@@ -176,13 +178,13 @@ export default function AlertsScreen() {
                     : `Set ${new Date(a.createdAt).toLocaleDateString()} · waiting`}
                 </Text>
               </View>
-              <Pressable onPress={() => { removeAlert(a.id); setAlerts(getAlerts()) }}>
+              <Pressable onPress={() => { removeAlert(a.id); setAlerts(getAlerts()); void syncPushAlerts() }}>
                 <Text style={styles.remove}>Remove</Text>
               </Pressable>
             </View>
           ))
         )}
-        <Text style={styles.attribution}>Price data by CoinGecko · On-chain data powered by GeckoTerminal</Text>
+        <Attribution />
         <View style={{ height: 24 }} />
       </ScrollView>
     </SafeAreaView>
@@ -190,34 +192,34 @@ export default function AlertsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#01040A', paddingHorizontal: 18 },
+  page: { flex: 1, backgroundColor: '#0D1217', paddingHorizontal: 20 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6 },
-  title: { fontSize: 28, fontWeight: '800', color: '#EFFFF6', letterSpacing: 4 },
-  sub: { fontSize: 12, color: '#8FB8A8', marginTop: 2 },
-  create: { backgroundColor: '#04263E', borderWidth: 1, borderColor: '#0D4A6E', borderRadius: 16, padding: 14, marginTop: 14 },
-  createTitle: { color: '#EFFFF6', fontSize: 14, fontWeight: '800', letterSpacing: 1 },
+  title: { fontSize: 28, fontWeight: '800', color: '#E9F2EC', letterSpacing: 4 },
+  sub: { fontSize: 12, color: '#B9CFC2', marginTop: 2 },
+  create: { backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: '#1E2E28', borderRadius: 16, padding: 14, marginTop: 14 },
+  createTitle: { color: '#E9F2EC', fontSize: 14, fontWeight: '800', letterSpacing: 1 },
   kindRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  kindBtn: { flex: 1, borderWidth: 1, borderColor: '#0D4A6E', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
-  kindBtnActive: { backgroundColor: '#00E887', borderColor: '#00E887' },
-  kindText: { color: '#DFF7EC', fontSize: 12, fontWeight: '700' },
-  kindTextActive: { color: '#01040A' },
+  kindBtn: { flex: 1, borderWidth: 1, borderColor: '#1E2E28', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
+  kindBtnActive: { backgroundColor: '#4BCC00', borderColor: '#4BCC00' },
+  kindText: { color: '#DCE8DF', fontSize: 12, fontWeight: '700' },
+  kindTextActive: { color: '#0D1217' },
   dirRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  dirBtn: { flex: 1, borderWidth: 1, borderColor: '#0D4A6E', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
-  dirBtnActive: { backgroundColor: '#0D4A6E' },
-  dirText: { color: '#DFF7EC', fontSize: 12, fontWeight: '700' },
-  input: { backgroundColor: '#01040A', borderWidth: 1, borderColor: '#0D4A6E', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: '#EFFFF6', fontSize: 14, marginTop: 10 },
-  createBtn: { backgroundColor: '#00E887', borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginTop: 10 },
-  createBtnText: { color: '#01040A', fontWeight: '800', fontSize: 14 },
-  hint: { color: '#8FB8A8', fontSize: 11, lineHeight: 16, marginTop: 10 },
-  checkBtn: { backgroundColor: '#00E887', borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 14 },
-  checkText: { color: '#01040A', fontWeight: '800', fontSize: 14 },
-  checkMsg: { color: '#8FB8A8', fontSize: 12, textAlign: 'center', marginTop: 8 },
-  empty: { color: '#8FB8A8', textAlign: 'center', lineHeight: 20, marginTop: 24, paddingHorizontal: 20 },
-  alertRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#04263E', borderWidth: 1, borderColor: '#0D4A6E', borderRadius: 14, padding: 13, marginTop: 10 },
-  alertFired: { borderColor: '#FF4D5E' },
+  dirBtn: { flex: 1, borderWidth: 1, borderColor: '#1E2E28', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
+  dirBtnActive: { backgroundColor: 'rgba(255,255,255,0.06)' },
+  dirText: { color: '#DCE8DF', fontSize: 12, fontWeight: '700' },
+  input: { backgroundColor: '#0D1217', borderWidth: 1, borderColor: '#1E2E28', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: '#E9F2EC', fontSize: 14, marginTop: 10 },
+  createBtn: { flexDirection: 'row', gap: 8, backgroundColor: '#4BCC00', borderRadius: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  createBtnText: { color: '#0D1217', fontWeight: '800', fontSize: 14 },
+  hint: { color: '#B9CFC2', fontSize: 11, lineHeight: 16, marginTop: 10 },
+  checkBtn: { backgroundColor: '#4BCC00', borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 14 },
+  checkText: { color: '#0D1217', fontWeight: '800', fontSize: 14 },
+  checkMsg: { color: '#B9CFC2', fontSize: 12, textAlign: 'center', marginTop: 8 },
+  empty: { color: '#B9CFC2', textAlign: 'center', lineHeight: 20, marginTop: 24, paddingHorizontal: 20 },
+  alertRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: '#1E2E28', borderRadius: 14, padding: 13, marginTop: 10 },
+  alertFired: { borderColor: '#FF3A33' },
   main: { flex: 1 },
-  alertTitle: { color: '#EFFFF6', fontSize: 14, fontWeight: '700' },
-  alertMeta: { color: '#8FB8A8', fontSize: 12, marginTop: 4 },
-  remove: { color: '#FF4D5E', fontWeight: '700', fontSize: 13 },
-  attribution: { color: '#5F8577', fontSize: 11, textAlign: 'center', marginTop: 16, lineHeight: 16 },
+  alertTitle: { color: '#E9F2EC', fontSize: 14, fontWeight: '700' },
+  alertMeta: { color: '#B9CFC2', fontSize: 12, marginTop: 4 },
+  remove: { color: '#FF3A33', fontWeight: '700', fontSize: 13 },
+  attribution: { color: '#7E938A', fontSize: 11, textAlign: 'center', marginTop: 16, lineHeight: 16 },
 })

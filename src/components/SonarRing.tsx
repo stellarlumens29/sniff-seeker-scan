@@ -38,7 +38,7 @@ function Ring({ size, color, delay, duration }: { size: number; color: string; d
   return <Animated.View style={[styles.ring, style]} />
 }
 
-export function SonarRings({ size = 260, color = '#00E887', rings = 3, duration = 2200 }: SonarRingProps) {
+export function SonarRings({ size = 260, color = '#A6EF5F', rings = 3, duration = 2200 }: SonarRingProps) {
   return (
     <View style={[styles.container, { width: size, height: size }]} pointerEvents="none">
       {Array.from({ length: rings }, (_, i) => (

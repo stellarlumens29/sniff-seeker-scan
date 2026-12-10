@@ -8,6 +8,7 @@ import type { SniffResult } from '../lib/sniff'
 import { verdictColor } from '../lib/sniff'
 import { fmtUSD } from '../lib/format'
 import { Rex } from './Rex'
+import Attribution from './Attribution'
 
 interface VerdictCardProps {
   result: SniffResult
@@ -47,7 +48,7 @@ export function VerdictCard({ result }: VerdictCardProps) {
       <View style={styles.reasons}>
         {top.map((r) => (
           <Text key={r.id} style={styles.reason} numberOfLines={2}>
-            <Text style={{ color: r.tone === 'good' ? '#00E887' : r.tone === 'warn' ? '#FFB020' : '#FF4D5E' }}>
+            <Text style={{ color: r.tone === 'good' ? '#00A83E' : r.tone === 'warn' ? '#FFDD33' : '#FF3A33' }}>
               {r.tone === 'good' ? '● ' : r.tone === 'warn' ? '● ' : '● '}
             </Text>
             {r.label}: {r.detail}
@@ -56,11 +57,10 @@ export function VerdictCard({ result }: VerdictCardProps) {
       </View>
       <View style={styles.bottomRow}>
         <View style={styles.qrWrap}>
-          <QRCode value={gtUrl} size={76} backgroundColor="#FFFFFF" color="#01040A" />
+          <QRCode value={gtUrl} size={76} backgroundColor="#FFFFFF" color="#0D1217" />
         </View>
         <View style={styles.attr}>
-          <Text style={styles.attrText}>Price data by CoinGecko</Text>
-          <Text style={styles.attrText}>On-chain data powered by GeckoTerminal</Text>
+          <Attribution compact />
           <Text style={styles.attrSmall}>Sniff is independent, not endorsed by CoinGecko</Text>
           <Text style={styles.attrSmall}>sniff · seeker · solana</Text>
         </View>
@@ -72,26 +72,26 @@ export function VerdictCard({ result }: VerdictCardProps) {
 const styles = StyleSheet.create({
   card: {
     width: 360,
-    backgroundColor: '#04263E',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#0D4A6E',
+    borderColor: '#1E2E28',
   },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  brand: { fontSize: 30, fontWeight: '800', color: '#EFFFF6', letterSpacing: 6 },
-  brandSub: { fontSize: 10, color: '#8FB8A8', letterSpacing: 3, marginTop: 2, fontWeight: '700' },
-  symbol: { fontSize: 22, fontWeight: '800', color: '#EFFFF6', marginTop: 8 },
-  name: { fontSize: 15, fontWeight: '600', color: '#8FB8A8' },
+  brand: { fontSize: 30, fontWeight: '800', color: '#E9F2EC', letterSpacing: 6 },
+  brandSub: { fontSize: 10, color: '#B9CFC2', letterSpacing: 3, marginTop: 2, fontWeight: '700' },
+  symbol: { fontSize: 22, fontWeight: '800', color: '#E9F2EC', marginTop: 8 },
+  name: { fontSize: 15, fontWeight: '600', color: '#B9CFC2' },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
   score: { fontSize: 64, fontWeight: '800', lineHeight: 64 },
   verdict: { fontSize: 26, fontWeight: '800', letterSpacing: 2 },
-  price: { fontSize: 13, color: '#DFF7EC', marginTop: 2 },
+  price: { fontSize: 13, color: '#DCE8DF', marginTop: 2 },
   reasons: { marginTop: 14, gap: 8 },
-  reason: { fontSize: 13, color: '#DFF7EC', lineHeight: 18 },
+  reason: { fontSize: 13, color: '#DCE8DF', lineHeight: 18 },
   bottomRow: { flexDirection: 'row', gap: 14, marginTop: 16, alignItems: 'center' },
   qrWrap: { backgroundColor: '#FFFFFF', padding: 6, borderRadius: 10 },
   attr: { flex: 1, gap: 3 },
-  attrText: { fontSize: 11, color: '#DFF7EC', fontWeight: '600' },
-  attrSmall: { fontSize: 10, color: '#8FB8A8' },
+  attrText: { fontSize: 11, color: '#DCE8DF', fontWeight: '600' },
+  attrSmall: { fontSize: 10, color: '#B9CFC2' },
 })

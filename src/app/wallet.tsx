@@ -10,8 +10,10 @@ import { useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Rex } from '../components/Rex'
+import { SniffIcon } from '../components/SniffIcon'
 import { fmtUSD } from '../lib/format'
-import { sniffToken } from '../lib/api'
+import { sniffToken, walletHoldings, type WalletHoldings } from '../lib/api'
+import Attribution from '../components/Attribution'
 
 export default function WalletScreen() {
   const { address, symbol } = useLocalSearchParams<{ address?: string; symbol?: string }>()
@@ -20,6 +22,26 @@ export default function WalletScreen() {
   const [decimals, setDecimals] = useState<number | null>(null)
   const [quote, setQuote] = useState<{ outUsdc: number; impact: number } | null>(null)
   const [quoteLoading, setQuoteLoading] = useState(false)
+  const [holdings, setHoldings] = useState<WalletHoldings | null>(null)
+  const [holdingsLoading, setHoldingsLoading] = useState(false)
+  const [holdingsError, setHoldingsError] = useState(false)
+
+  // Live holdings + PnL for the connected wallet (CoinGecko wallet
+  // endpoints via the SNIFF worker). Only when a wallet is connected.
+  useEffect(() => {
+    if (!account) {
+      setHoldings(null)
+      setHoldingsError(false)
+      return
+    }
+    const addr = String(account.address)
+    setHoldingsLoading(true)
+    setHoldingsError(false)
+    walletHoldings(addr)
+      .then((w) => setHoldings(w))
+      .catch(() => setHoldingsError(true))
+      .finally(() => setHoldingsLoading(false))
+  }, [account])
 
   useEffect(() => {
     if (!address) return
@@ -76,8 +98,46 @@ export default function WalletScreen() {
             <Text style={styles.cardLabel}>NO WALLET CONNECTED</Text>
             <Text style={styles.cardText}>Connect with Mobile Wallet Adapter to see your balances and swap.</Text>
             <Pressable style={styles.primaryBtn} onPress={() => connect().catch(() => undefined)}>
+              <SniffIcon name="wallet" size={18} color="#0D1217" />
               <Text style={styles.primaryText}>Connect wallet</Text>
             </Pressable>
+          </View>
+        )}
+
+        {account && (
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>HOLDINGS — LIVE FROM COINGECKO</Text>
+            {holdingsLoading ? (
+              <ActivityIndicator color="#4BCC00" style={{ marginTop: 12 }} />
+            ) : holdingsError ? (
+              <Text style={styles.honest}>Holdings could not load right now. Your wallet is still connected.</Text>
+            ) : holdings ? (
+              <>
+                <Text style={styles.total}>{holdings.totalUsd != null ? fmtUSD(holdings.totalUsd) : 'n/a'}</Text>
+                <Text style={styles.cardText}>
+                  {holdings.totalHoldings} holding{holdings.totalHoldings === 1 ? '' : 's'} on Solana
+                  {holdings.pnl?.totalUsd != null
+                    ? ` · PnL ${holdings.pnl.totalUsd >= 0 ? '+' : ''}${fmtUSD(holdings.pnl.totalUsd)}`
+                    : ''}
+                </Text>
+                {holdings.holdings.length === 0 ? (
+                  <Text style={styles.honest}>No priced holdings found on Solana for this wallet.</Text>
+                ) : (
+                  holdings.holdings.map((h) => (
+                    <View key={h.address ?? h.symbol} style={styles.holdingRow}>
+                      <View style={styles.holdingMain}>
+                        <Text style={styles.holdingSymbol}>{h.symbol || '???'}</Text>
+                        <Text style={styles.holdingMeta}>
+                          {h.balance != null ? h.balance.toLocaleString('en-US', { maximumFractionDigits: 4 }) : 'n/a'}
+                          {h.change24h != null ? ` · ${h.change24h >= 0 ? '+' : ''}${h.change24h.toFixed(1)}% / 24h` : ''}
+                        </Text>
+                      </View>
+                      <Text style={styles.holdingValue}>{h.valueUsd != null ? fmtUSD(h.valueUsd) : 'n/a'}</Text>
+                    </View>
+                  ))
+                )}
+              </>
+            ) : null}
           </View>
         )}
 
@@ -88,7 +148,7 @@ export default function WalletScreen() {
               Selling $100 of {symbol} into USDC, sized in exact raw units from its real decimals.
             </Text>
             <Pressable style={styles.primaryBtn} onPress={loadQuote} disabled={quoteLoading}>
-              {quoteLoading ? <ActivityIndicator color="#01040A" /> : <Text style={styles.primaryText}>Get live quote</Text>}
+              {quoteLoading ? <ActivityIndicator color="#0D1217" /> : <Text style={styles.primaryText}>Get live quote</Text>}
             </Pressable>
             {quote && (
               <Text style={styles.quote}>
@@ -102,7 +162,7 @@ export default function WalletScreen() {
           </View>
         )}
 
-        <Text style={styles.attribution}>Price data by CoinGecko · On-chain data powered by GeckoTerminal</Text>
+        <Attribution />
         <View style={{ height: 24 }} />
       </ScrollView>
     </SafeAreaView>
@@ -110,19 +170,25 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#01040A', paddingHorizontal: 18 },
+  page: { flex: 1, backgroundColor: '#0D1217', paddingHorizontal: 20 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6 },
-  title: { fontSize: 28, fontWeight: '800', color: '#EFFFF6', letterSpacing: 4 },
-  sub: { fontSize: 12, color: '#8FB8A8', marginTop: 2 },
-  card: { backgroundColor: '#04263E', borderWidth: 1, borderColor: '#0D4A6E', borderRadius: 16, padding: 16, marginTop: 14 },
-  cardLabel: { color: '#8FB8A8', fontSize: 11, letterSpacing: 2, fontWeight: '800' },
-  cardText: { color: '#DFF7EC', fontSize: 13, lineHeight: 19, marginTop: 8 },
-  address: { color: '#EFFFF6', fontSize: 16, fontWeight: '800', marginTop: 8 },
-  primaryBtn: { backgroundColor: '#00E887', borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginTop: 12 },
-  primaryText: { color: '#01040A', fontWeight: '800', fontSize: 14 },
-  secondaryBtn: { borderWidth: 1, borderColor: '#0D4A6E', borderRadius: 12, paddingVertical: 11, alignItems: 'center', marginTop: 12 },
-  secondaryText: { color: '#EFFFF6', fontWeight: '700', fontSize: 14 },
-  quote: { color: '#00E887', fontSize: 14, fontWeight: '700', marginTop: 12 },
-  honest: { color: '#8FB8A8', fontSize: 12, lineHeight: 17, marginTop: 10 },
-  attribution: { color: '#5F8577', fontSize: 11, textAlign: 'center', marginTop: 16, lineHeight: 16 },
+  title: { fontSize: 28, fontWeight: '800', color: '#E9F2EC', letterSpacing: 4 },
+  sub: { fontSize: 12, color: '#B9CFC2', marginTop: 2 },
+  card: { backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: '#1E2E28', borderRadius: 16, padding: 16, marginTop: 14 },
+  cardLabel: { color: '#B9CFC2', fontSize: 11, letterSpacing: 2, fontWeight: '800' },
+  cardText: { color: '#DCE8DF', fontSize: 13, lineHeight: 19, marginTop: 8 },
+  address: { color: '#E9F2EC', fontSize: 16, fontWeight: '800', marginTop: 8 },
+  primaryBtn: { flexDirection: 'row', gap: 8, backgroundColor: '#4BCC00', borderRadius: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  primaryText: { color: '#0D1217', fontWeight: '800', fontSize: 14 },
+  secondaryBtn: { borderWidth: 1, borderColor: '#1E2E28', borderRadius: 12, paddingVertical: 11, alignItems: 'center', marginTop: 12 },
+  secondaryText: { color: '#E9F2EC', fontWeight: '700', fontSize: 14 },
+  quote: { color: '#00A83E', fontSize: 14, fontWeight: '700', marginTop: 12 },
+  honest: { color: '#B9CFC2', fontSize: 12, lineHeight: 17, marginTop: 10 },
+  total: { color: '#E9F2EC', fontSize: 26, fontWeight: '800', marginTop: 8 },
+  holdingRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#1E2E28', paddingVertical: 10, marginTop: 10 },
+  holdingMain: { flex: 1 },
+  holdingSymbol: { color: '#E9F2EC', fontSize: 14, fontWeight: '800' },
+  holdingMeta: { color: '#B9CFC2', fontSize: 12, marginTop: 2 },
+  holdingValue: { color: '#E9F2EC', fontSize: 14, fontWeight: '700' },
+  attribution: { color: '#7E938A', fontSize: 11, textAlign: 'center', marginTop: 16, lineHeight: 16 },
 })

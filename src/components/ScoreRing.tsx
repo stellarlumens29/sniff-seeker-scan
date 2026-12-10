@@ -43,7 +43,7 @@ export function ScoreRing({ score, color, size = 180, stroke = 12, duration = 14
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
       <Svg width={size} height={size} style={styles.svg}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="#0E2A3F" strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="#1E2E28" strokeWidth={stroke} fill="none" />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -72,6 +72,6 @@ const styles = StyleSheet.create({
   svg: { position: 'absolute' },
   center: { alignItems: 'center' },
   score: { fontSize: 52, fontWeight: '800', lineHeight: 56 },
-  of: { fontSize: 13, color: '#8FB8A8', fontWeight: '600' },
-  label: { fontSize: 11, color: '#8FB8A8', letterSpacing: 3, marginTop: 4, fontWeight: '700' },
+  of: { fontSize: 13, color: '#B9CFC2', fontWeight: '600' },
+  label: { fontSize: 11, color: '#B9CFC2', letterSpacing: 3, marginTop: 4, fontWeight: '700' },
 })

@@ -2,13 +2,14 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#01040A",
+        "backgroundColor": "#0D1217",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
       ],
       "package": "com.stellar.sniff",
       "predictiveBackGestureEnabled": false,
@@ -25,7 +26,8 @@
     "ios": {
       "icon": "./assets/expo.icon"
     },
-    "name": "Sniff",
+    "name": "SNIFF",
+    "description": "SNIFF — Scan Before You Buy. Point the camera at a token QR code and get a plain-language verdict: SAFE, CAUTION or DANGER, with a 0-100 Sniff Score backed by live CoinGecko and GeckoTerminal data.",
     "orientation": "portrait",
     "plugins": [
       [
@@ -56,7 +58,7 @@
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
           },
-          "backgroundColor": "#01040A"
+          "backgroundColor": "#0D1217"
         }
       ],
       "expo-status-bar",

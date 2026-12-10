@@ -112,6 +112,35 @@ export async function trendingTokens(): Promise<TrendingToken[]> {
   return d.tokens ?? []
 }
 
+export interface WalletHolding {
+  address: string | null
+  symbol: string
+  name: string
+  tokenType: string | null
+  decimals: number | null
+  balance: number | null
+  priceUsd: number | null
+  valueUsd: number | null
+  change24h: number | null
+  reserveUsd: number | null
+}
+
+export interface WalletHoldings {
+  address: string
+  totalUsd: number | null
+  totalHoldings: number
+  holdings: WalletHolding[]
+  pnl: { realizedUsd: number | null; unrealizedUsd: number | null; totalUsd: number | null } | null
+  fetchedAt: string
+}
+
+// Live wallet holdings + PnL from the SNIFF worker (CoinGecko Analyst+
+// wallet endpoints, server-side). Empty wallet = empty holdings, never
+// invented numbers.
+export async function walletHoldings(address: string): Promise<WalletHoldings> {
+  return getJson<WalletHoldings>(`${SNIFF_WORKER}/api/wallet?address=${encodeURIComponent(address)}`)
+}
+
 export interface DeathWatchRow {
   id: string
   symbol: string

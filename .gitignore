@@ -36,6 +36,9 @@ yarn-error.*
 # SNIFF worker deploy bundle (contains the injected CoinGecko key, server-side only)
 worker/.deploy/
 
+# SNIFF push KV namespace id (deployment artifact, written by the operator)
+worker/kv-namespace-id.txt
+
 # temp package downloads
 .pkg-tmp/
 

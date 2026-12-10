@@ -15,10 +15,12 @@ import { router } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Rex, rexLine } from '../components/Rex'
+import { SniffIcon } from '../components/SniffIcon'
 import { SonarRings } from '../components/SonarRing'
 import { isSolanaAddress, searchTokens, type SearchHit } from '../lib/api'
 import { getHistory } from '../lib/store'
 import { fmtUSD } from '../lib/format'
+import Attribution from '../components/Attribution'
 
 function extractAddress(text: string): string | null {
   const m = text.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/)
@@ -162,9 +164,11 @@ export default function ScanScreen() {
 
       <View style={styles.row}>
         <Pressable style={styles.secondaryBtn} onPress={scanFromGallery} disabled={busy}>
-          {busy ? <ActivityIndicator color="#00E887" /> : <Text style={styles.secondaryText}>Scan from gallery</Text>}
+          {busy ? <ActivityIndicator color="#4BCC00" /> : <SniffIcon name="gallery" size={18} color="#A6EF5F" />}
+          {busy ? null : <Text style={styles.secondaryText}>Scan from gallery</Text>}
         </Pressable>
         <Pressable style={styles.secondaryBtn} onPress={() => router.push('/trending')}>
+          <SniffIcon name="trending" size={18} color="#A6EF5F" />
           <Text style={styles.secondaryText}>Trending</Text>
         </Pressable>
       </View>
@@ -173,7 +177,7 @@ export default function ScanScreen() {
         <TextInput
           style={styles.input}
           placeholder="Paste a token address"
-          placeholderTextColor="#5F8577"
+          placeholderTextColor="#7E938A"
           value={pasted}
           onChangeText={setPasted}
           autoCapitalize="none"
@@ -188,13 +192,13 @@ export default function ScanScreen() {
       <TextInput
         style={styles.searchInput}
         placeholder="Search a token by name or symbol"
-        placeholderTextColor="#5F8577"
+        placeholderTextColor="#7E938A"
         value={query}
         onChangeText={onQueryChange}
         autoCapitalize="none"
         autoCorrect={false}
       />
-      {searching && <ActivityIndicator color="#00E887" style={{ marginTop: 8 }} />}
+      {searching && <ActivityIndicator color="#4BCC00" style={{ marginTop: 8 }} />}
       {hits.map((h) => (
         <Pressable key={h.address} style={styles.hit} onPress={() => go(h.address)}>
           <Text style={styles.hitSymbol}>{h.symbol || '???'}</Text>
@@ -216,7 +220,7 @@ export default function ScanScreen() {
             <Pressable key={h.address} style={styles.hit} onPress={() => go(h.address)}>
               <Text style={styles.hitSymbol}>{h.symbol}</Text>
               <Text style={styles.hitName}>{h.name}</Text>
-              <Text style={[styles.hitMeta, { color: h.verdict === 'SAFE' ? '#00E887' : h.verdict === 'CAUTION' ? '#FFB020' : '#FF4D5E' }]}>
+              <Text style={[styles.hitMeta, { color: h.verdict === 'SAFE' ? '#00A83E' : h.verdict === 'CAUTION' ? '#FFDD33' : '#FF3A33' }]}>
                 {h.score} · {h.verdict}
               </Text>
             </Pressable>
@@ -224,92 +228,95 @@ export default function ScanScreen() {
         </View>
       )}
 
-      <Text style={styles.attribution}>Price data by CoinGecko · On-chain data powered by GeckoTerminal</Text>
+      <Attribution />
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#01040A', paddingHorizontal: 18 },
+  page: { flex: 1, backgroundColor: '#0D1217', paddingHorizontal: 20 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6 },
-  brand: { fontSize: 34, fontWeight: '800', color: '#EFFFF6', letterSpacing: 8 },
-  tagline: { fontSize: 12, color: '#8FB8A8', letterSpacing: 2, marginTop: 2 },
+  brand: { fontSize: 34, fontWeight: '800', color: '#E9F2EC', letterSpacing: 8 },
+  tagline: { fontSize: 12, color: '#B9CFC2', letterSpacing: 2, marginTop: 2 },
   viewfinder: {
     height: 300,
     borderRadius: 22,
     overflow: 'hidden',
     marginTop: 14,
-    backgroundColor: '#04263E',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: '#0D4A6E',
+    borderColor: '#1E2E28',
   },
   noCam: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  noCamText: { color: '#8FB8A8', textAlign: 'center', lineHeight: 22 },
+  noCamText: { color: '#B9CFC2', textAlign: 'center', lineHeight: 22 },
   scanOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   frame: {
     position: 'absolute',
     width: 190,
     height: 190,
     borderWidth: 2,
-    borderColor: '#00E887',
+    borderColor: '#A6EF5F',
     borderRadius: 18,
     opacity: 0.9,
   },
   scanHint: {
     position: 'absolute',
     bottom: 14,
-    color: '#EFFFF6',
+    color: '#E9F2EC',
     fontSize: 13,
     fontWeight: '600',
-    backgroundColor: 'rgba(1,4,10,0.65)',
+    backgroundColor: 'rgba(13,18,23,0.65)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
     overflow: 'hidden',
   },
-  rexLine: { color: '#DFF7EC', fontSize: 14, lineHeight: 20, marginTop: 12, fontStyle: 'italic' },
+  rexLine: { color: '#DCE8DF', fontSize: 14, lineHeight: 20, marginTop: 12, fontStyle: 'italic' },
   row: { flexDirection: 'row', gap: 10, marginTop: 12 },
   secondaryBtn: {
     flex: 1,
-    backgroundColor: '#04263E',
+    flexDirection: 'row',
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: '#0D4A6E',
+    borderColor: '#1E2E28',
     borderRadius: 14,
     paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  secondaryText: { color: '#00E887', fontWeight: '700', fontSize: 14 },
+  secondaryText: { color: '#A6EF5F', fontWeight: '700', fontSize: 14 },
   inputRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
   input: {
     flex: 1,
-    backgroundColor: '#04263E',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: '#0D4A6E',
+    borderColor: '#1E2E28',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#EFFFF6',
+    color: '#E9F2EC',
     fontSize: 14,
   },
-  goBtn: { backgroundColor: '#00E887', borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center' },
-  goText: { color: '#01040A', fontWeight: '800', fontSize: 14, letterSpacing: 1 },
+  goBtn: { backgroundColor: '#4BCC00', borderRadius: 14, paddingHorizontal: 20, justifyContent: 'center' },
+  goText: { color: '#0D1217', fontWeight: '800', fontSize: 14, letterSpacing: 1 },
   searchInput: {
-    backgroundColor: '#04263E',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: '#0D4A6E',
+    borderColor: '#1E2E28',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#EFFFF6',
+    color: '#E9F2EC',
     fontSize: 14,
     marginTop: 10,
   },
-  hit: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#0D4A6E' },
-  hitSymbol: { fontWeight: '800', color: '#EFFFF6', fontSize: 15, minWidth: 52 },
-  hitName: { flex: 1, color: '#8FB8A8', fontSize: 13 },
-  hitMeta: { color: '#DFF7EC', fontSize: 12 },
-  error: { color: '#FF4D5E', fontSize: 13, marginTop: 10, lineHeight: 18 },
+  hit: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#1E2E28' },
+  hitSymbol: { fontWeight: '800', color: '#E9F2EC', fontSize: 15, minWidth: 52 },
+  hitName: { flex: 1, color: '#B9CFC2', fontSize: 13 },
+  hitMeta: { color: '#DCE8DF', fontSize: 12 },
+  error: { color: '#FF3A33', fontSize: 13, marginTop: 10, lineHeight: 18 },
   recent: { marginTop: 14 },
-  recentTitle: { color: '#8FB8A8', fontSize: 11, letterSpacing: 3, fontWeight: '700', marginBottom: 4 },
-  attribution: { color: '#5F8577', fontSize: 11, textAlign: 'center', marginTop: 16, marginBottom: 8 },
+  recentTitle: { color: '#B9CFC2', fontSize: 11, letterSpacing: 3, fontWeight: '700', marginBottom: 4 },
+  attribution: { color: '#7E938A', fontSize: 11, textAlign: 'center', marginTop: 16, marginBottom: 8 },
 })

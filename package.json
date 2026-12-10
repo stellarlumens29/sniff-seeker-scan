@@ -15,7 +15,7 @@
     "start": "expo start",
     "web": "expo start --web"
   },
-  "displayName": "Sniff example",
+  "displayName": "SNIFF — Scan Before You Buy",
   "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
   "usecase": "Mobile",
   "keywords": [
@@ -29,7 +29,7 @@
     "wallet-ui"
   ],
   "main": "./index.js",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
     "@expo/vector-icons": "^15.0.2",

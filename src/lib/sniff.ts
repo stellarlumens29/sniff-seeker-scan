@@ -75,7 +75,7 @@ export function verdictFor(score: number): Verdict {
 }
 
 export function verdictColor(v: Verdict): string {
-  return v === 'SAFE' ? '#00E887' : v === 'CAUTION' ? '#FFB020' : '#FF4D5E'
+  return v === 'SAFE' ? '#00A83E' : v === 'CAUTION' ? '#FFDD33' : '#FF3A33'
 }
 
 export function scoreReasons(f: TokenFacts): SniffReason[] {
