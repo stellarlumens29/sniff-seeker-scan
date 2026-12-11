@@ -21,21 +21,66 @@ export const ABYSS_WORKER = 'https://abyss-observatory.lead-chrysanthemum-7b6.wo
 // a failure is a visible error + retry instead of an endless spinner.
 const FETCH_TIMEOUT_MS = 15000
 
-async function getJson<T>(url: string): Promise<T> {
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, { headers: { accept: 'application/json' }, signal: ctrl.signal })
-    if (!res.ok) throw new Error(`Request failed (${res.status})`)
-    return res.json() as Promise<T>
-  } catch (e) {
-    if (e instanceof Error && e.name === 'AbortError') {
-      throw new Error('Request timed out (15s) — connection is slow, try again')
+// Resolve hops (coin id -> Solana mint) get 30s, NOT the global 15s.
+// Reason: the founder's connection runs at ~3 KB/s. The old resolve
+// fetched the FULL /coins/{id} payload (~104 KB for starknet) which
+// needs ~32s at 3.3 KB/s — guaranteed to hit the 15s timeout every
+// single time. The slim payload below is ~4 KB (~1.2s at 3.3 KB/s),
+// so 30s is generous headroom for handshake + retries, not a blank
+// cheque: the global 15s stays untouched for every other fetch.
+const RESOLVE_TIMEOUT_MS = 30000
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+interface GetJsonOptions {
+  /** Per-call timeout override (default FETCH_TIMEOUT_MS). */
+  timeoutMs?: number
+  /** Extra request headers (default: accept application/json). */
+  headers?: Record<string, string>
+  /**
+   * On HTTP 429, wait once (honouring Retry-After, capped at 10s so a
+   * phone never sits on a 60s wait) and retry once. Only enable for
+   * calls that have an independent fallback afterwards — the point is
+   * one polite retry, then a specific error, never hammering.
+   */
+  retry429?: boolean
+  /** Name shown in the 429 error (default 'Server') — the message must
+   * name the service that actually limited us: CoinGecko vs
+   * GeckoTerminal are different limiters. */
+  rateLimitLabel?: string
+}
+
+async function getJson<T>(url: string, opts: GetJsonOptions = {}): Promise<T> {
+  const timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS
+  const headers = opts.headers ?? { accept: 'application/json' }
+  // At most 2 attempts, and only the 2nd may follow a 429.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+    try {
+      const res = await fetch(url, { headers, signal: ctrl.signal })
+      if (res.status === 429) {
+        if (opts.retry429 && attempt === 1) {
+          const retryAfterS = Number(res.headers.get('retry-after') ?? 0)
+          const waitMs = Math.min(Math.max(Number.isFinite(retryAfterS) ? retryAfterS * 1000 : 0, 2000), 10000)
+          await sleep(waitMs)
+          continue
+        }
+        throw new Error(`${opts.rateLimitLabel ?? 'Server'} lagi membatasi permintaan (429) — tunggu sebentar lalu coba lagi`)
+      }
+      if (!res.ok) throw new Error(`Request failed (${res.status})`)
+      return res.json() as Promise<T>
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        throw new Error(`Request timed out (${Math.round(timeoutMs / 1000)}s) — connection is slow, try again`)
+      }
+      throw e
+    } finally {
+      clearTimeout(timer)
     }
-    throw e
-  } finally {
-    clearTimeout(timer)
   }
+  // Unreachable: the loop either returns or throws.
+  throw new Error('Request failed')
 }
 
 export interface SniffApiResponse {
@@ -76,28 +121,124 @@ export async function sniffToken(address: string): Promise<SniffResult> {
 // worker is still v1, which has no ?id= support.
 const CG_PUBLIC = 'https://api.coingecko.com/api/v3'
 
+// SLIM query: the full /coins/{id} payload is ~104 KB (description,
+// links, market/community/developer data) — at the founder's ~3.3 KB/s
+// that is ~32s and ALWAYS timed out at 15s, which is why the Death
+// Watch tap kept dying on his phone even though the chain was valid.
+// With everything but platforms stripped the payload is ~4 KB
+// (~1.2s at 3.3 KB/s). platforms.solana survives the slimming.
+const CG_SLIM =
+  'localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false'
+
+// GeckoTerminal public API (no key, independent of CoinGecko's limiter).
+// Used ONLY as the second resolve hop, after public CoinGecko fails.
+// NOTE on correctness: /search/pools is FUZZY — for "starknet" the top
+// hit is a copycat STRK (8Sned..., coingecko_coin_id null), NOT the
+// real mint. So a symbol match alone is NEVER trusted: candidates are
+// verified through /tokens/multi, which returns coingecko_coin_id, and
+// only the candidate whose coingecko_coin_id === the requested id is
+// accepted. Verified live 11 Des 2026: real STRK HsRpHQn6... has
+// cg_id starknet, real FLUID DuEy8wWr... has cg_id instadapp.
+const GT = 'https://api.geckoterminal.com/api/v2'
+const GT_HEADERS = { accept: 'application/json;version=20230203' }
+
 // Resolve a CoinGecko coin id (e.g. starknet) to its Solana mint via the
-// public coin detail endpoint (platforms.solana).
+// public coin detail endpoint (platforms.solana), slim payload + 30s
+// timeout + one 429-aware retry.
 export async function resolveCoinIdToMint(id: string): Promise<string> {
-  const d = await getJson<{ platforms?: { solana?: string } }>(`${CG_PUBLIC}/coins/${encodeURIComponent(id)}`)
+  let d: { platforms?: { solana?: string } }
+  try {
+    d = await getJson<{ platforms?: { solana?: string } }>(`${CG_PUBLIC}/coins/${encodeURIComponent(id)}?${CG_SLIM}`, {
+      timeoutMs: RESOLVE_TIMEOUT_MS,
+      retry429: true,
+      rateLimitLabel: 'CoinGecko',
+    })
+  } catch (e) {
+    if (e instanceof Error && /Request failed \(404\)/.test(e.message)) {
+      throw new Error(`Coin ${id} not found on CoinGecko`)
+    }
+    throw e
+  }
   const mint = d.platforms?.solana || ''
   if (!isSolanaAddress(mint)) throw new Error(`Coin ${id} has no Solana token`)
+  return mint
+}
+
+// Second resolve hop: GeckoTerminal. Search Solana pools by symbol (or
+// id when no symbol is known), then verify every candidate through the
+// multi-token endpoint and keep only the one CoinGecko itself links to
+// this coin id. Throws a SPECIFIC error when nothing matches — never a
+// wrong mint, never a generic "could not find".
+export async function resolveCoinIdToMintViaGeckoTerminal(id: string, symbol?: string): Promise<string> {
+  const q = symbol || id
+  const search = await getJson<{
+    data?: Array<{ relationships?: { base_token?: { data?: { id?: string } } } }>
+  }>(`${GT}/search/pools?query=${encodeURIComponent(q)}&network=solana`, {
+    timeoutMs: RESOLVE_TIMEOUT_MS,
+    headers: GT_HEADERS,
+    rateLimitLabel: 'GeckoTerminal',
+  })
+  const candidates: string[] = []
+  for (const p of search.data ?? []) {
+    const tokenId = p?.relationships?.base_token?.data?.id ?? ''
+    if (!tokenId.startsWith('solana_')) continue
+    const addr = tokenId.slice('solana_'.length)
+    if (isSolanaAddress(addr) && !candidates.includes(addr)) candidates.push(addr)
+    if (candidates.length >= 20) break
+  }
+  if (candidates.length === 0) throw new Error(`GeckoTerminal found no Solana pools for ${q}`)
+  const multi = await getJson<{
+    data?: Array<{ attributes?: { address?: string; coingecko_coin_id?: string | null } }>
+  }>(`${GT}/networks/solana/tokens/multi/${candidates.join(',')}`, {
+    timeoutMs: RESOLVE_TIMEOUT_MS,
+    headers: GT_HEADERS,
+    rateLimitLabel: 'GeckoTerminal',
+  })
+  for (const t of multi.data ?? []) {
+    const addr = t?.attributes?.address ?? ''
+    if (t?.attributes?.coingecko_coin_id === id && isSolanaAddress(addr)) return addr
+  }
+  throw new Error(`GeckoTerminal found no Solana token linked to ${id}`)
+}
+
+// In-memory mint cache (app session only — mints do not change). Without
+// it every Death Watch tap re-hits public CoinGecko, which is exactly
+// what trips the 429 limiter on a slow connection with retries.
+const mintCache = new Map<string, string>()
+
+// Coin id -> mint with both fallbacks: public CoinGecko (slim) first,
+// GeckoTerminal (verified by coingecko_coin_id) second. The FIRST error
+// is never swallowed silently into a generic message: whichever hop
+// fails last supplies the specific reason the verdict screen shows.
+export async function resolveMintWithFallback(id: string, symbol?: string): Promise<string> {
+  const cached = mintCache.get(id)
+  if (cached) return cached
+  let mint: string
+  try {
+    mint = await resolveCoinIdToMint(id)
+  } catch {
+    mint = await resolveCoinIdToMintViaGeckoTerminal(id, symbol)
+  }
+  mintCache.set(id, mint)
   return mint
 }
 
 // Sniff by CoinGecko coin id (Death Watch rows carry ids, not mints).
 // Tries the worker's ?id= path first (live once the new worker deploys);
 // if that fails for ANY reason — live worker still v1 (400), unreachable,
-// or slow (15s timeout) — fall back to resolving the mint via public
-// CoinGecko and sniffing by address. Verified live 11 Des 2026:
-// starknet -> 61 CAUTION, instadapp (FLUID) -> 49 CAUTION.
-export async function sniffTokenByCoinId(id: string): Promise<SniffResult> {
+// or slow (15s timeout) — resolve the mint via public CoinGecko, then
+// GeckoTerminal, and sniff by address. Verified live against the LIVE
+// worker v1 + public CG (NOT a dev worker) 11 Des 2026 — see GOAL.md
+// v3.3 for the per-hop log: starknet -> 61 CAUTION, instadapp (FLUID)
+// -> 49 CAUTION, zetachain (ZETA) -> see log.
+export async function sniffTokenByCoinId(id: string, symbol?: string): Promise<SniffResult> {
   try {
     const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?id=${encodeURIComponent(id)}`)
     return toSniffResult(d)
   } catch {
-    return sniffToken(await resolveCoinIdToMint(id))
+    // Live worker still v1 (400) — resolve the mint ourselves.
   }
+  return sniffToken(await resolveMintWithFallback(id, symbol))
 }
 
 function toSniffResult(d: SniffApiResponse): SniffResult {

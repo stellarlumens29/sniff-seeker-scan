@@ -27,8 +27,10 @@ const SELL_USD = 1000
 export default function VerdictScreen() {
   // Two ways in: address = Solana mint (scan / search / history), id =
   // CoinGecko coin id (Death Watch rows). t is a fresh timestamp so
-  // tapping the same row again re-runs the fetch.
-  const { address, id, t } = useLocalSearchParams<{ address?: string; id?: string; t?: string }>()
+  // tapping the same row again re-runs the fetch. symbol is a hint for
+  // the GeckoTerminal fallback hop only — the mint is never trusted from
+  // a symbol match alone (verified by coingecko_coin_id, see api.ts).
+  const { address, id, symbol, t } = useLocalSearchParams<{ address?: string; id?: string; symbol?: string; t?: string }>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
@@ -51,7 +53,7 @@ export default function VerdictScreen() {
         // caller is resolved as a coin id instead of failing as
         // "not a Solana address" on the worker.
         const coinId = id ?? (address && !isSolanaAddress(address) ? address : undefined)
-        const r = coinId ? await sniffTokenByCoinId(coinId) : await sniffToken(address as string)
+        const r = coinId ? await sniffTokenByCoinId(coinId, symbol) : await sniffToken(address as string)
         if (!alive) return
         const mint = r.facts.address
         setResult(r)
@@ -137,7 +139,9 @@ export default function VerdictScreen() {
           <Rex mood="danger" size={110} />
           <Text style={styles.error}>{error ?? 'Token not found'}</Text>
           <Text style={styles.errorSub}>
-            Rex could not find {id ?? (address ? shortAddress(address) : '')} on CoinGecko.
+            Rex could not finish reading {id ?? (address ? shortAddress(address) : 'this token')} — nothing was
+            changed. The reason above is the real one: timeout means the connection is slow, 429 means CoinGecko
+            is limiting for a moment, no Solana token means this coin has no Solana mint.
           </Text>
           <Pressable style={styles.primaryBtn} onPress={() => setRetry((n) => n + 1)}>
             <Text style={styles.primaryText}>Try again</Text>

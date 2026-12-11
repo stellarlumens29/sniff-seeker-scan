@@ -9,7 +9,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { router } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { deathWatch, resolveCoinIdToMint, type DeathWatchRow } from '../lib/api'
+import { deathWatch, resolveMintWithFallback, type DeathWatchRow } from '../lib/api'
 import { fmtUSD, fmtPct, shortAddress } from '../lib/format'
 import { Rex } from '../components/Rex'
 import Attribution from '../components/Attribution'
@@ -52,14 +52,15 @@ export default function DeathWatchScreen() {
   }, [load])
 
   // Long-press a row copies that token's Solana mint address (resolved
-  // via public CoinGecko, same path as the verdict). Never copies the
-  // CoinGecko id itself — that is not an address.
+  // via public CoinGecko, then GeckoTerminal — same hardened path as
+  // the verdict, so it also works on a slow connection). Never copies
+  // the CoinGecko id itself — that is not an address.
   const copyMint = useCallback(async (r: DeathWatchRow) => {
     setCopyError(null)
     try {
       let mint = mintCache.current.get(r.id)
       if (!mint) {
-        mint = await resolveCoinIdToMint(r.id)
+        mint = await resolveMintWithFallback(r.id, r.symbol)
         mintCache.current.set(r.id, mint)
       }
       await Clipboard.setStringAsync(mint)
@@ -120,11 +121,11 @@ export default function DeathWatchScreen() {
                 key={r.id}
                 style={[styles.row, { opacity: 1 - sink * 0.45, transform: [{ translateY: sink * 10 }] }]}
                 // Rows carry CoinGecko coin ids (e.g. starknet), NOT Solana
-                // mints — push id, verdict resolves it to a mint. The t
-                // param forces a fresh fetch if the same row is tapped
-                // again after coming back (expo-router may treat an
-                // identical push as a no-op).
-                onPress={() => router.push({ pathname: '/verdict', params: { id: r.id, t: String(Date.now()) } })}
+                // mints — push id + symbol, verdict resolves it to a mint.
+                // The t param forces a fresh fetch if the same row is
+                // tapped again after coming back (expo-router may treat
+                // an identical push as a no-op).
+                onPress={() => router.push({ pathname: '/verdict', params: { id: r.id, symbol: r.symbol, t: String(Date.now()) } })}
                 // Long-press copies the token's Solana mint address.
                 onLongPress={() => void copyMint(r)}
                 delayLongPress={400}
