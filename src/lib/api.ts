@@ -13,10 +13,29 @@ export const SNIFF_WORKER =
   process.env.EXPO_PUBLIC_SNIFF_WORKER ?? 'https://sniff-proxy.determined-homegrown.workers.dev'
 export const ABYSS_WORKER = 'https://abyss-observatory.lead-chrysanthemum-7b6.workers.dev'
 
+// Every fetch in the app goes through here. A fetch with no timeout can
+// hang FOREVER on a slow connection (founder's phone showed 0-6 KB/s) and
+// leave the screen stuck on a spinner with no way out — that is what made
+// the Trending button and the Death Watch tap look "dead" on v3.1. 15s
+// via AbortController: slow enough for a bad connection, fast enough that
+// a failure is a visible error + retry instead of an endless spinner.
+const FETCH_TIMEOUT_MS = 15000
+
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { accept: 'application/json' } })
-  if (!res.ok) throw new Error(`Request failed (${res.status})`)
-  return res.json() as Promise<T>
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
+  try {
+    const res = await fetch(url, { headers: { accept: 'application/json' }, signal: ctrl.signal })
+    if (!res.ok) throw new Error(`Request failed (${res.status})`)
+    return res.json() as Promise<T>
+  } catch (e) {
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new Error('Request timed out (15s) — connection is slow, try again')
+    }
+    throw e
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export interface SniffApiResponse {
@@ -68,15 +87,15 @@ export async function resolveCoinIdToMint(id: string): Promise<string> {
 
 // Sniff by CoinGecko coin id (Death Watch rows carry ids, not mints).
 // Tries the worker's ?id= path first (live once the new worker deploys);
-// if the live worker is still v1 it answers 400/404, so fall back to
-// resolving the mint via public CoinGecko and sniffing by address.
+// if that fails for ANY reason — live worker still v1 (400), unreachable,
+// or slow (15s timeout) — fall back to resolving the mint via public
+// CoinGecko and sniffing by address. Verified live 11 Des 2026:
+// starknet -> 61 CAUTION, instadapp (FLUID) -> 49 CAUTION.
 export async function sniffTokenByCoinId(id: string): Promise<SniffResult> {
   try {
     const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?id=${encodeURIComponent(id)}`)
     return toSniffResult(d)
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : ''
-    if (!/\(400\)|\(404\)/.test(msg)) throw e
+  } catch {
     return sniffToken(await resolveCoinIdToMint(id))
   }
 }

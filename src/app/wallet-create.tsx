@@ -15,17 +15,31 @@ import { Rex } from '../components/Rex'
 import { generateLocalWallet, saveLocalWallet, type GeneratedLocalWallet } from '../lib/local-wallet'
 
 export default function WalletCreateScreen() {
-  // Lazy initializer: generate exactly once for this screen's lifetime.
-  const [wallet, setWallet] = useState<GeneratedLocalWallet | null>(() => {
+  // Generate exactly once for this screen's lifetime — but keep the REAL
+  // error, not a dead end: if generation throws (e.g. no crypto
+  // randomness on device), the screen shows what failed and a Try again
+  // button that regenerates in place.
+  function tryGenerate(): { wallet: GeneratedLocalWallet | null; error: string | null } {
     try {
-      return generateLocalWallet()
-    } catch {
-      return null
+      return { wallet: generateLocalWallet(), error: null }
+    } catch (e) {
+      return {
+        wallet: null,
+        error: e instanceof Error ? e.message : 'Could not generate a wallet on this device.',
+      }
     }
-  })
+  }
+  const [generated, setGenerated] = useState(tryGenerate)
+  const wallet = generated.wallet
+  const createError = generated.error
   const [confirmed, setConfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+
+  function retryGenerate() {
+    setConfirmed(false)
+    setGenerated(tryGenerate())
+  }
 
   const words = wallet ? wallet.mnemonic.split(' ') : []
 
@@ -35,8 +49,8 @@ export default function WalletCreateScreen() {
     setSaveError(null)
     try {
       await saveLocalWallet(wallet)
-      // Drop the phrase from memory the moment it is saved.
-      setWallet(null)
+      // Drop the phrase from memory the moment it is saved: the screen
+      // unmounts on replace, taking `generated` (and the phrase) with it.
       router.replace('/wallet')
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save the wallet on this device.')
@@ -57,7 +71,13 @@ export default function WalletCreateScreen() {
         {!wallet ? (
           <View style={styles.card}>
             <Text style={styles.cardLabel}>COULD NOT CREATE WALLET</Text>
-            <Text style={styles.cardText}>Rex could not generate a wallet on this device. Go back and try again.</Text>
+            <Text style={styles.cardText}>
+              Rex could not generate a wallet on this device.
+              {createError ? ` What failed: ${createError}` : ''}
+            </Text>
+            <Pressable style={styles.primaryBtn} onPress={retryGenerate}>
+              <Text style={styles.primaryText}>Try again</Text>
+            </Pressable>
             <Pressable style={styles.secondaryBtn} onPress={() => router.back()}>
               <Text style={styles.secondaryText}>Go back</Text>
             </Pressable>

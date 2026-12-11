@@ -1,3 +1,17 @@
+// Crypto polyfill FIRST — before every other import in this file.
+// react-native-quick-crypto does NOT install globals on import: its
+// install() must be called explicitly (README: `import { install } ...
+// install()`). Without it, Hermes has no crypto.getRandomValues, so
+// @scure/bip39 generateMnemonic throws and the create-wallet screen
+// lands on "COULD NOT CREATE WALLET" — that is exactly what happened
+// on v3.1 (the package was installed but never imported anywhere).
+// Nothing below needs crypto at import time (bip39 reads it lazily at
+// generateMnemonic call time), so calling install() here, in the root
+// layout module body, runs before any screen can generate a wallet.
+import { install as installQuickCrypto } from 'react-native-quick-crypto'
+
+installQuickCrypto()
+
 import '../global.css'
 
 import { Tabs } from 'expo-router/js-tabs'

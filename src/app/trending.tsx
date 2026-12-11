@@ -1,6 +1,6 @@
 // SNIFF — trending tokens feed (live from the SNIFF worker). Tap to sniff.
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -14,17 +14,25 @@ export default function TrendingScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    ;(async () => {
-      try {
-        setTokens(await trendingTokens())
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not load trending tokens')
-      } finally {
-        setLoading(false)
-      }
-    })()
+  // Fetches go through getJson (15s timeout) — a slow connection fails
+  // fast with a visible error + retry instead of hanging on the spinner
+  // forever with no way out (that is what made this button look "dead"
+  // on v3.1: the fetch hung, the screen showed a bare spinner).
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      setTokens(await trendingTokens())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load trending tokens')
+    } finally {
+      setLoading(false)
+    }
   }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   return (
     <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
@@ -38,10 +46,21 @@ export default function TrendingScreen() {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color="#4BCC00" size="large" />
+          <Text style={styles.loadingText}>Rex is listening…</Text>
+          <Text style={styles.loadingSub}>Taking a while? Your connection may be slow.</Text>
+          <Pressable style={styles.retry} onPress={load}>
+            <Text style={styles.retryText}>Try again</Text>
+          </Pressable>
         </View>
       ) : error ? (
         <View style={styles.center}>
           <Text style={styles.error}>{error}</Text>
+          <Pressable style={styles.retry} onPress={load}>
+            <Text style={styles.retryText}>Try again</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryBtn} onPress={() => router.push('/')}>
+            <Text style={styles.secondaryText}>Back to scan</Text>
+          </Pressable>
         </View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
@@ -77,8 +96,22 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6 },
   title: { fontSize: 28, fontWeight: '800', color: '#E9F2EC', letterSpacing: 4 },
   sub: { fontSize: 12, color: '#B9CFC2', marginTop: 2 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  loadingText: { color: '#B9CFC2', marginTop: 14, textAlign: 'center' },
+  loadingSub: { color: '#7E938A', fontSize: 12, marginTop: 6, textAlign: 'center' },
   error: { color: '#FF3A33', textAlign: 'center', lineHeight: 20 },
+  retry: { backgroundColor: '#4BCC00', borderRadius: 12, paddingVertical: 11, paddingHorizontal: 22, marginTop: 16 },
+  retryText: { color: '#0D1217', fontWeight: '800' },
+  secondaryBtn: {
+    borderWidth: 1,
+    borderColor: '#1E2E28',
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  secondaryText: { color: '#E9F2EC', fontWeight: '700', fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: '#1E2E28', borderRadius: 16, padding: 13, marginTop: 10 },
   rank: { color: '#B9CFC2', fontSize: 13, fontWeight: '800', width: 30 },
   main: { flex: 1 },

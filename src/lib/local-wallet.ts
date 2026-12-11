@@ -9,8 +9,12 @@
 // Crypto stack (all pure JS, no WebCrypto/subtle dependency at runtime, so
 // it works on React Native/Hermes):
 //   - @scure/bip39 (audited) — 12-word BIP39 mnemonic, 128-bit entropy.
-//     Randomness comes from crypto.getRandomValues, polyfilled by
-//     react-native-quick-crypto (polyfill.js, loaded before everything).
+//     Randomness comes from crypto.getRandomValues, installed by
+//     react-native-quick-crypto's install(), called at the very top of
+//     src/app/_layout.tsx. A bare `import 'react-native-quick-crypto'`
+//     does NOT install the globals (its README requires the explicit
+//     install() call) — v3.1 shipped the package installed but never
+//     imported, so generateMnemonic threw on device.
 //   - ed25519-hd-key (audited) — Solana derivation path m/44'/501'/0'/0'.
 //   - tweetnacl (audited) — ed25519 keypair from the derived 32-byte seed.
 //   - @solana/kit base58 codec — address / secret-key base58 encoding.

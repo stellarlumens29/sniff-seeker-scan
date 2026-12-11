@@ -16,7 +16,7 @@ import { SniffIcon } from '../components/SniffIcon'
 import { SonarRings } from '../components/SonarRing'
 import { ScoreRing } from '../components/ScoreRing'
 import { VerdictCard } from '../components/VerdictCard'
-import { jupiterSellQuoteExact, sniffToken, sniffTokenByCoinId } from '../lib/api'
+import { isSolanaAddress, jupiterSellQuoteExact, sniffToken, sniffTokenByCoinId } from '../lib/api'
 import { estimateSellFromPool, verdictColor, type SniffResult } from '../lib/sniff'
 import { fmtAge, fmtPct, fmtUSD, shortAddress } from '../lib/format'
 import { addHistory, addVerdictSnapshot, getVerdictHistory, isWatched, toggleWatch, type WatchItem } from '../lib/store'
@@ -31,6 +31,7 @@ export default function VerdictScreen() {
   const { address, id, t } = useLocalSearchParams<{ address?: string; id?: string; t?: string }>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<SniffResult | null>(null)
   const [watched, setWatched] = useState(false)
   const [jup, setJup] = useState<{ outUsdc: number; priceImpactPct: number } | null>(null)
@@ -46,7 +47,11 @@ export default function VerdictScreen() {
       setResult(null)
       try {
         if (!address && !id) throw new Error('No token given')
-        const r = id ? await sniffTokenByCoinId(id) : await sniffToken(address as string)
+        // Belt and braces: a CoinGecko id passed as `address` by any
+        // caller is resolved as a coin id instead of failing as
+        // "not a Solana address" on the worker.
+        const coinId = id ?? (address && !isSolanaAddress(address) ? address : undefined)
+        const r = coinId ? await sniffTokenByCoinId(coinId) : await sniffToken(address as string)
         if (!alive) return
         const mint = r.facts.address
         setResult(r)
@@ -86,7 +91,7 @@ export default function VerdictScreen() {
     return () => {
       alive = false
     }
-  }, [address, id, t, flood])
+  }, [address, id, t, retry, flood])
 
   const sellSim = useMemo(() => (result ? estimateSellFromPool(result.facts, SELL_USD) : null), [result])
 
@@ -134,8 +139,11 @@ export default function VerdictScreen() {
           <Text style={styles.errorSub}>
             Rex could not find {id ?? (address ? shortAddress(address) : '')} on CoinGecko.
           </Text>
-          <Pressable style={styles.primaryBtn} onPress={() => router.push('/')}>
-            <Text style={styles.primaryText}>Back to scan</Text>
+          <Pressable style={styles.primaryBtn} onPress={() => setRetry((n) => n + 1)}>
+            <Text style={styles.primaryText}>Try again</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryBtn} onPress={() => router.push('/')}>
+            <Text style={styles.secondaryText}>Back to scan</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -346,6 +354,16 @@ const styles = StyleSheet.create({
   actionPrimaryText: { color: '#0D1217', fontWeight: '800', fontSize: 14 },
   primaryBtn: { backgroundColor: '#4BCC00', borderRadius: 14, paddingVertical: 13, paddingHorizontal: 24, marginTop: 18 },
   primaryText: { color: '#0D1217', fontWeight: '800', fontSize: 14 },
+  secondaryBtn: {
+    borderWidth: 1,
+    borderColor: '#1E2E28',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  secondaryText: { color: '#E9F2EC', fontWeight: '700', fontSize: 14 },
   cardHidden: { position: 'absolute', left: -9999, top: 0 },
   attribution: { color: '#7E938A', fontSize: 11, textAlign: 'center', marginTop: 18, lineHeight: 16 },
 })
