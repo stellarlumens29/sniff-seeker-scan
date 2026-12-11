@@ -6,6 +6,7 @@
 
 import type { SniffResult, TokenFacts } from './sniff'
 import { buildSniffResult } from './sniff'
+import { bundledMintFor } from './deathwatch-mints'
 
 // Worker base URL. Set EXPO_PUBLIC_SNIFF_WORKER in .env / eas.json; falls
 // back to the deployed worker URL once it exists.
@@ -113,8 +114,21 @@ export interface SniffApiResponse {
 }
 
 export async function sniffToken(address: string): Promise<SniffResult> {
-  const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?address=${encodeURIComponent(address)}`)
-  return toSniffResult(d)
+  // ONE automatic retry on timeout ONLY (never on 400/404 — a bad
+  // address stays bad). On the founder's connection a single 15s
+  // timeout can be a transient stall, not a dead link; the verdict
+  // screen already has a manual Try again, this just saves him one
+  // tap. The retry uses the same 15s timeout.
+  try {
+    const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?address=${encodeURIComponent(address)}`)
+    return toSniffResult(d)
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('Request timed out')) {
+      const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?address=${encodeURIComponent(address)}`)
+      return toSniffResult(d)
+    }
+    throw e
+  }
 }
 
 // Public CoinGecko (no key) — used only as a fallback while the live
@@ -213,6 +227,13 @@ const mintCache = new Map<string, string>()
 export async function resolveMintWithFallback(id: string, symbol?: string): Promise<string> {
   const cached = mintCache.get(id)
   if (cached) return cached
+  // Bundled map first (v3.4): no network at all for Death Watch rows.
+  // This also makes long-press copy work without public hops.
+  const bundled = bundledMintFor(id)
+  if (bundled) {
+    mintCache.set(id, bundled)
+    return bundled
+  }
   let mint: string
   try {
     mint = await resolveCoinIdToMint(id)
@@ -224,14 +245,20 @@ export async function resolveMintWithFallback(id: string, symbol?: string): Prom
 }
 
 // Sniff by CoinGecko coin id (Death Watch rows carry ids, not mints).
-// Tries the worker's ?id= path first (live once the new worker deploys);
-// if that fails for ANY reason — live worker still v1 (400), unreachable,
-// or slow (15s timeout) — resolve the mint via public CoinGecko, then
-// GeckoTerminal, and sniff by address. Verified live against the LIVE
-// worker v1 + public CG (NOT a dev worker) 11 Des 2026 — see GOAL.md
-// v3.3 for the per-hop log: starknet -> 61 CAUTION, instadapp (FLUID)
-// -> 49 CAUTION, zetachain (ZETA) -> see log.
+// FAST PATH (v3.4): if the id is in the bundled mint map, skip the
+// worker ?id= call AND the public CoinGecko/GeckoTerminal resolve
+// entirely and go straight to sniffToken(mint) — one tiny worker call
+// (~730 bytes), zero public-API hops from the phone. That is the whole
+// point: the v3.3 chain was correct but died on the founder's
+// carrier-NAT connection (public hops stall / 429), while the map path
+// needs nothing but the worker.
+// FALLBACK (ids not in the map): worker ?id= first (live once the new
+// worker deploys); if that fails for ANY reason — live worker still v1
+// (400), unreachable, or slow (15s timeout) — resolve the mint via
+// public CoinGecko, then GeckoTerminal, and sniff by address.
 export async function sniffTokenByCoinId(id: string, symbol?: string): Promise<SniffResult> {
+  const bundled = bundledMintFor(id)
+  if (bundled) return sniffToken(bundled)
   try {
     const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?id=${encodeURIComponent(id)}`)
     return toSniffResult(d)
