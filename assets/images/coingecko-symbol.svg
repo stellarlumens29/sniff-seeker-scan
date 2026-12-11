@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 80 80">
+  <!-- Official CG-Symbol.svg artwork (paths UNMODIFIED — byte-identical to the
+       Brand Kit symbol). The viewBox is padded -8..72 instead of 0..64: that
+       12.5% clearspace around the coin is REQUIRED by the brand guide
+       ("refrain from placing any objects within the designated clear space")
+       and is what makes the gecko read as a small gecko inside the yellow
+       coin with yellow margins, instead of a green mass touching the edges.
+       v3.1 11 Des 2026. -->
   <g transform="translate(.26)scale(.06349)">
     <path fill="#FFE866" d="M1000 501.72c1.24 278.13-221.61 504.6-497.73 505.86C226.12 1008.84 1.26 784.39.01 506.26S221.6 1.66 497.77.39C773.88-.83 998.75 223.6 1000 501.72"/>
     <path fill="#4BCC00" d="M753.58 323.78c-36.3-10.57-73.87-25.6-111.98-40.75-2.2-9.61-10.64-21.59-27.77-36.28-24.88-21.75-71.63-21.17-112.01-11.56-44.59-10.57-88.64-14.34-130.92-4.12C25.2 327.02 221.2 561.01 94.25 796.3c18.07 38.57 217.37 223.89 494.43 203.32 0 0-96.33-233.15 121.07-345.1 176.34-90.76 303.73-259.32 43.79-330.78z"/>
