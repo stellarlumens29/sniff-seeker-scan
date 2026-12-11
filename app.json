@@ -12,6 +12,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.stellar.sniff",
+      "versionCode": 5,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA",
@@ -27,6 +28,7 @@
       "icon": "./assets/expo.icon"
     },
     "name": "SNIFF",
+    "version": "0.2.0",
     "description": "SNIFF — Scan Before You Buy. Point the camera at a token QR code and get a plain-language verdict: SAFE, CAUTION or DANGER, with a 0-100 Sniff Score backed by live CoinGecko and GeckoTerminal data.",
     "orientation": "portrait",
     "plugins": [
