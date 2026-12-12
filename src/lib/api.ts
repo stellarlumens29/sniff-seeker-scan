@@ -14,6 +14,19 @@ export const SNIFF_WORKER =
   process.env.EXPO_PUBLIC_SNIFF_WORKER ?? 'https://sniff-proxy.determined-homegrown.workers.dev'
 export const ABYSS_WORKER = 'https://abyss-observatory.lead-chrysanthemum-7b6.workers.dev'
 
+// DIAGNOSTIC (v3.5): the Death Watch tap never visibly reached the
+// verdict screen on the founder's phone (v2–v3.4 all "back to Scan";
+// his 12 Des screen recording shows a black blip then Scan, no verdict
+// frame at all). The resolve chain / mint map is therefore NOT the
+// (only) problem — the failure is in tap -> navigation -> verdict
+// first render. So the fetch path now reports every step through an
+// optional logger: the verdict screen renders the log live under the
+// spinner, so a recording shows exactly how far the tap got.
+export type StepLogger = (line: string) => void
+
+/** Short form of an address/mint for the step log (6…4). */
+const short = (s: string) => (s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s)
+
 // Every fetch in the app goes through here. A fetch with no timeout can
 // hang FOREVER on a slow connection (founder's phone showed 0-6 KB/s) and
 // leave the screen stuck on a spinner with no way out — that is what made
@@ -113,18 +126,22 @@ export interface SniffApiResponse {
   fetchedAt: string
 }
 
-export async function sniffToken(address: string): Promise<SniffResult> {
+export async function sniffToken(address: string, onStep?: StepLogger): Promise<SniffResult> {
   // ONE automatic retry on timeout ONLY (never on 400/404 — a bad
   // address stays bad). On the founder's connection a single 15s
   // timeout can be a transient stall, not a dead link; the verdict
   // screen already has a manual Try again, this just saves him one
   // tap. The retry uses the same 15s timeout.
+  onStep?.(`fetching worker /api/sniff?address=${short(address)}`)
   try {
     const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?address=${encodeURIComponent(address)}`)
+    onStep?.(`worker OK 200 (~${JSON.stringify(d).length} B)`)
     return toSniffResult(d)
   } catch (e) {
     if (e instanceof Error && e.message.startsWith('Request timed out')) {
+      onStep?.('timeout 15s — retry 1x…')
       const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?address=${encodeURIComponent(address)}`)
+      onStep?.(`worker OK 200 (~${JSON.stringify(d).length} B, retry)`)
       return toSniffResult(d)
     }
     throw e
@@ -224,21 +241,29 @@ const mintCache = new Map<string, string>()
 // GeckoTerminal (verified by coingecko_coin_id) second. The FIRST error
 // is never swallowed silently into a generic message: whichever hop
 // fails last supplies the specific reason the verdict screen shows.
-export async function resolveMintWithFallback(id: string, symbol?: string): Promise<string> {
+export async function resolveMintWithFallback(id: string, symbol?: string, onStep?: StepLogger): Promise<string> {
   const cached = mintCache.get(id)
-  if (cached) return cached
+  if (cached) {
+    onStep?.(`mint cache hit → ${short(cached)}`)
+    return cached
+  }
   // Bundled map first (v3.4): no network at all for Death Watch rows.
   // This also makes long-press copy work without public hops.
   const bundled = bundledMintFor(id)
   if (bundled) {
     mintCache.set(id, bundled)
+    onStep?.(`map hit → mint ${short(bundled)}`)
     return bundled
   }
+  onStep?.(`map miss → resolve ${id} via CoinGecko…`)
   let mint: string
   try {
     mint = await resolveCoinIdToMint(id)
+    onStep?.(`CoinGecko OK → mint ${short(mint)}`)
   } catch {
+    onStep?.('CoinGecko gagal → coba GeckoTerminal…')
     mint = await resolveCoinIdToMintViaGeckoTerminal(id, symbol)
+    onStep?.(`GeckoTerminal OK → mint ${short(mint)}`)
   }
   mintCache.set(id, mint)
   return mint
@@ -256,16 +281,21 @@ export async function resolveMintWithFallback(id: string, symbol?: string): Prom
 // worker deploys); if that fails for ANY reason — live worker still v1
 // (400), unreachable, or slow (15s timeout) — resolve the mint via
 // public CoinGecko, then GeckoTerminal, and sniff by address.
-export async function sniffTokenByCoinId(id: string, symbol?: string): Promise<SniffResult> {
+export async function sniffTokenByCoinId(id: string, symbol?: string, onStep?: StepLogger): Promise<SniffResult> {
   const bundled = bundledMintFor(id)
-  if (bundled) return sniffToken(bundled)
+  if (bundled) {
+    onStep?.(`map hit → mint ${short(bundled)}`)
+    return sniffToken(bundled, onStep)
+  }
+  onStep?.(`map miss → worker ?id=${id}…`)
   try {
     const d = await getJson<SniffApiResponse>(`${SNIFF_WORKER}/api/sniff?id=${encodeURIComponent(id)}`)
+    onStep?.(`worker ?id= OK 200 (~${JSON.stringify(d).length} B)`)
     return toSniffResult(d)
   } catch {
-    // Live worker still v1 (400) — resolve the mint ourselves.
+    onStep?.('worker ?id= gagal → resolve mint…')
   }
-  return sniffToken(await resolveMintWithFallback(id, symbol))
+  return sniffToken(await resolveMintWithFallback(id, symbol, onStep), onStep)
 }
 
 function toSniffResult(d: SniffApiResponse): SniffResult {

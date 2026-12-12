@@ -31,6 +31,37 @@ export default function DeathWatchScreen() {
   const [copyError, setCopyError] = useState<string | null>(null)
   const mintCache = useRef(new Map<string, string>())
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // DIAGNOSTIC (v3.5): the tap never visibly reached the verdict screen
+  // on the founder's phone (v2–v3.4 all "back to Scan"; his 12 Des
+  // recording shows a black blip then Scan, no verdict frame at all).
+  // So the tap FIRST paints a persistent strip with the tapped coin,
+  // THEN navigates after 300ms (long enough for a frame in a screen
+  // recording even if navigation fails). If the strip shows and the
+  // verdict never opens, the failure is navigation/crash, not the
+  // resolve chain. If the strip never shows, the tap itself is not
+  // registering (e.g. the floating Chrome downloads window covering
+  // the row). The strip stays until navigation succeeds (this screen
+  // unmounts) or a navigation error replaces it.
+  const [tapStrip, setTapStrip] = useState<string | null>(null)
+  const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const openVerdict = useCallback((r: DeathWatchRow) => {
+    setTapStrip(`Membuka verdict ${r.symbol}… (id=${r.id})`)
+    if (navTimer.current) clearTimeout(navTimer.current)
+    navTimer.current = setTimeout(() => {
+      try {
+        router.push({ pathname: '/verdict', params: { id: r.id, symbol: r.symbol, t: String(Date.now()) } })
+      } catch (e) {
+        setTapStrip(`Navigasi gagal: ${e instanceof Error ? e.message : 'unknown error'}`)
+      }
+    }, 300)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (navTimer.current) clearTimeout(navTimer.current)
+    }
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -92,6 +123,7 @@ export default function DeathWatchScreen() {
         <Text style={styles.copiedBanner}>Copied {shortAddress(copied.mint)} — {copied.symbol} mint address</Text>
       ) : null}
       {copyError ? <Text style={styles.copyErrorBanner}>{copyError}</Text> : null}
+      {tapStrip ? <Text style={styles.tapStrip}>{tapStrip}</Text> : null}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color="#4BCC00" size="large" />
@@ -124,8 +156,9 @@ export default function DeathWatchScreen() {
                 // mints — push id + symbol, verdict resolves it to a mint.
                 // The t param forces a fresh fetch if the same row is
                 // tapped again after coming back (expo-router may treat
-                // an identical push as a no-op).
-                onPress={() => router.push({ pathname: '/verdict', params: { id: r.id, symbol: r.symbol, t: String(Date.now()) } })}
+                // an identical push as a no-op). v3.5: tap goes through
+                // openVerdict, which paints the diagnostic strip first.
+                onPress={() => openVerdict(r)}
                 // Long-press copies the token's Solana mint address.
                 onLongPress={() => void copyMint(r)}
                 delayLongPress={400}
@@ -191,6 +224,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FF3A33',
     color: '#FF3A33',
+    fontSize: 13,
+    fontWeight: '700',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  // Diagnostic tap strip (v3.5): amber so it stands out from the green
+  // copy banner in a screen recording.
+  tapStrip: {
+    backgroundColor: 'rgba(255,221,51,0.12)',
+    borderWidth: 1,
+    borderColor: '#FFDD33',
+    color: '#FFDD33',
     fontSize: 13,
     fontWeight: '700',
     borderRadius: 12,

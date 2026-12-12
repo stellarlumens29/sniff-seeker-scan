@@ -4,7 +4,7 @@
 // its live number and its source, plus what would change the score. Sell
 // simulation, Jupiter quote, watch / alert / share actions.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Haptics from 'expo-haptics'
@@ -35,6 +35,14 @@ export default function VerdictScreen() {
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<SniffResult | null>(null)
+  // DIAGNOSTIC (v3.5): live step log under the spinner. The tap never
+  // visibly reached this screen on the founder's phone, so every step
+  // of the fetch is painted as plain text lines in order — a screen
+  // recording shows exactly how far the tap got (params -> map hit/miss
+  // -> worker fetch -> OK/error). The error screen already shows the
+  // specific reason; this log shows the path that led there.
+  const [steps, setSteps] = useState<string[]>([])
+  const logStep = useCallback((line: string) => setSteps((prev) => [...prev, line]), [])
   const [watched, setWatched] = useState(false)
   const [jup, setJup] = useState<{ outUsdc: number; priceImpactPct: number } | null>(null)
   const [sharing, setSharing] = useState(false)
@@ -47,13 +55,15 @@ export default function VerdictScreen() {
       setLoading(true)
       setError(null)
       setResult(null)
+      setSteps([])
       try {
         if (!address && !id) throw new Error('No token given')
+        logStep(`params: id=${id ?? '-'} symbol=${symbol ?? '-'}${address ? ` address=${shortAddress(address)}` : ''}`)
         // Belt and braces: a CoinGecko id passed as `address` by any
         // caller is resolved as a coin id instead of failing as
         // "not a Solana address" on the worker.
         const coinId = id ?? (address && !isSolanaAddress(address) ? address : undefined)
-        const r = coinId ? await sniffTokenByCoinId(coinId, symbol) : await sniffToken(address as string)
+        const r = coinId ? await sniffTokenByCoinId(coinId, symbol, logStep) : await sniffToken(address as string, logStep)
         if (!alive) return
         const mint = r.facts.address
         setResult(r)
@@ -93,7 +103,7 @@ export default function VerdictScreen() {
     return () => {
       alive = false
     }
-  }, [address, id, t, retry, flood])
+  }, [address, id, t, retry, flood, logStep])
 
   const sellSim = useMemo(() => (result ? estimateSellFromPool(result.facts, SELL_USD) : null), [result])
 
@@ -127,6 +137,15 @@ export default function VerdictScreen() {
           <Text style={styles.loadingText}>Rex is reading the chain…</Text>
           <Text style={styles.loadingSub}>liquidity · holders · authorities · trades</Text>
           <ActivityIndicator color="#4BCC00" style={{ marginTop: 18 }} />
+          {steps.length > 0 ? (
+            <View style={styles.stepLog}>
+              {steps.map((s, i) => (
+                <Text key={i} style={styles.stepLine}>
+                  {s}
+                </Text>
+              ))}
+            </View>
+          ) : null}
         </View>
       </SafeAreaView>
     )
@@ -323,6 +342,16 @@ const styles = StyleSheet.create({
   loadingRex: { position: 'absolute', top: 0 },
   loadingText: { color: '#E9F2EC', fontSize: 17, fontWeight: '700', marginTop: 230 },
   loadingSub: { color: '#B9CFC2', fontSize: 13, marginTop: 6 },
+  stepLog: {
+    alignSelf: 'stretch',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: '#1E2E28',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 20,
+  },
+  stepLine: { color: '#B9CFC2', fontSize: 12, lineHeight: 18 },
   error: { color: '#FF3A33', fontSize: 16, fontWeight: '700', marginTop: 16, textAlign: 'center' },
   errorSub: { color: '#B9CFC2', fontSize: 13, marginTop: 8, textAlign: 'center' },
   back: { color: '#A6EF5F', fontSize: 15, fontWeight: '700', paddingTop: 6 },
